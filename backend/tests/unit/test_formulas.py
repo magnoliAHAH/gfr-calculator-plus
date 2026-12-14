@@ -4,8 +4,10 @@ import pytest
 from app.clinical.formulas import (
     adjusted_body_weight,
     body_mass_index,
+    bsa_mosteller,
     ckd_epi_2021,
     cockcroft_gault,
+    deindex_gfr,
     ideal_body_weight,
     interpret_renal_function,
 )
@@ -109,3 +111,31 @@ def test_bmi():
 )
 def test_interpretation(value, expected):
     assert interpret_renal_function(value) == expected
+
+
+# ---------- выбор формулы «на лету» и пересчёт единиц ----------
+
+def test_ckd_epi_2021_matches_nkf_reference_by_independent_expansion():
+    # Независимая развёртка формулы NKF/ASN 2021 (Inker et al., NEJM 2021) без min/max-трюка:
+    # мужчина, SCr 1.0 мг/дл > k=0.9  ->  142 * (1.0/0.9)^-1.200 * 0.9938^40
+    expected = 142 * (1.0 / 0.9) ** -1.2 * 0.9938 ** 40
+    assert ckd_epi_2021(40, CR_1, "male") == pytest.approx(expected, rel=1e-12)
+    assert expected == pytest.approx(97.6, abs=0.1)
+    # женщина, SCr 0.6 мг/дл < k=0.7  ->  142 * (0.6/0.7)^-0.241 * 0.9938^25 * 1.012
+    f_expected = 142 * (0.6 / 0.7) ** -0.241 * 0.9938 ** 25 * 1.012
+    assert ckd_epi_2021(25, 0.6 * 88.4, "female") == pytest.approx(f_expected, rel=1e-12)
+
+
+def test_mosteller_bsa_reference():
+    # sqrt(175 * 70 / 3600) = 1.845 м²
+    assert bsa_mosteller(175, 70) == pytest.approx(1.8448, abs=1e-3)
+    # у «стандартного» пациента с ППТ 1.73 индексация ничего не меняет
+    h, w = 170, 3600 * 1.73 ** 2 / 170
+    assert deindex_gfr(90, h, w) == pytest.approx(90, rel=1e-9)
+
+
+def test_deindex_scales_with_body_size():
+    # Крупный пациент (ППТ > 1.73): абсолютная СКФ в мл/мин выше индексированной
+    assert deindex_gfr(90, 190, 110) > 90
+    assert deindex_gfr(90, 155, 50) < 90
+

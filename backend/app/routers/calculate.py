@@ -22,7 +22,7 @@ _RULE_FIELDS = (
     "id", "version", "formula_code", "weight_rule", "source", "rrt_mode", "min_crcl", "max_crcl",
     "max_allowed_aki", "dose_mg", "dose_per_kg", "loading_dose_per_kg", "frequency_hours",
     "infusion_duration_min", "max_daily_dose_mg", "tdm_required", "clinical_note", "min_age_years",
-    "max_age_years", "pregnancy_contraindicated",
+    "max_age_years", "pregnancy_contraindicated", "source_url",
 )
 _FLOAT_FIELDS = {"min_crcl", "max_crcl", "dose_mg", "dose_per_kg", "loading_dose_per_kg",
                  "max_daily_dose_mg"}
@@ -85,7 +85,7 @@ def calculate_dose(body: CalculateRequest,
             age_years=body.age_years, sex_at_birth=body.sex_at_birth, aki_stage=body.aki_stage,
             rrt_mode=body.rrt_mode, pregnancy=body.pregnancy, ecmo=body.ecmo,
             weight_kg=body.weight_kg, height_cm=body.height_cm,
-            creatinine_umol_l=body.creatinine_umol_l,
+            creatinine_umol_l=body.creatinine_umol_l, formula_code=body.formula_code,
         )
 
         failsafe: FailSafe | None = None

@@ -74,7 +74,18 @@ export function ResultCard({ rec, demo, decided, onDecide }: Props) {
             </>
           )}
           <dt className="text-muted-foreground">{t('result.source')}</dt>
-          <dd>{t('result.source.value', { source: rec.formula.source, version: rec.rule_version })}</dd>
+          <dd>
+            {t('result.source.value', { source: rec.formula.source, version: rec.rule_version })}
+            {rec.formula.source_url && (
+              <>
+                {' '}
+                <a href={rec.formula.source_url} target="_blank" rel="noopener noreferrer"
+                  className="text-primary underline" data-testid="source-link">
+                  {t('result.source.link')}
+                </a>
+              </>
+            )}
+          </dd>
         </dl>
       </section>
 

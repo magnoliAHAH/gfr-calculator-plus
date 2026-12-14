@@ -24,7 +24,8 @@ def test_new_version_retires_old_and_changes_calculation(client, fresh_org):
     assert before["rule_version"] == 1 and before["weight"]["type"] == "ABW"
     r = client.post(f"{API}/admin/drugs/{did}/rules", json=NEW_RULE, headers=h)
     assert r.status_code == 201, r.text
-    assert r.json()["version"] == 2 and r.json()["retired_rows"] == 4
+    # 4 диапазона по функции почек + 5 строк ЗПТ (hd, pd, cvvh, cvvhd, cvvhdf)
+    assert r.json()["version"] == 2 and r.json()["retired_rows"] == 9
     after = physician_calc(client, fresh_org)
     assert after["rule_version"] == 2 and after["weight"]["type"] == "TBW"
     assert after["dose"]["amount_mg"] == 1200  # 10 мг/кг * 120 кг

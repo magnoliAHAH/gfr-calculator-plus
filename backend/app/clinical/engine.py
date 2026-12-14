@@ -8,11 +8,40 @@ from __future__ import annotations
 import math
 
 from app.clinical.failsafe import FailSafe
-from app.clinical.formulas import FORMULAS, compute_renal_function
+from app.clinical.formulas import (
+    FORMULAS,
+    STANDARD_BSA_M2,
+    bsa_mosteller,
+    compute_renal_function,
+)
 from app.clinical.types import AKI_ORDER, SUPPORTED_RRT, CalcInput, Recommendation, RuleData
 from app.clinical.weights import WeightResult, select_weight
 
 _EPS = 1e-9
+
+
+def _rebase_renal_value(
+    value: float, calc_indexed: bool, inp: CalcInput
+) -> tuple[float, float]:
+    """Приводит СКФ к единицам диапазонов правила, если выбранная формула их не совпадает.
+
+    Диапазоны в инструкциях заданы по клиренсу креатинина (мл/мин, Cockcroft-Gault). CKD-EPI даёт
+    мл/мин/1.73 м², поэтому для сопоставления с диапазонами значение переводится в мл/мин через ППТ
+    пациента (Mosteller): eGFR × ППТ / 1.73. В обратную сторону — делением. Нужны рост и ФАКТИЧЕСКИЙ вес.
+    Возвращает (значение, ППТ).
+    """
+    if inp.height_cm is None:
+        raise FailSafe(
+            "missing_height_for_weight_rule",
+            "Для пересчёта СКФ между мл/мин и мл/мин/1.73 м² нужен рост пациента.",
+        )
+    if inp.weight_kg is None:
+        raise FailSafe(
+            "missing_weight", "Для пересчёта СКФ между мл/мин и мл/мин/1.73 м² нужен вес пациента."
+        )
+    bsa = bsa_mosteller(inp.height_cm, inp.weight_kg)
+    factor = bsa / STANDARD_BSA_M2
+    return (value * factor if calc_indexed else value / factor), bsa
 
 
 def round_to_step(value: float, step: float) -> float:
@@ -77,16 +106,28 @@ def calculate(rules: list[RuleData], inp: CalcInput) -> Recommendation:
     # 2. Возраст / беременность. ECMO в ТЗ не имеет fail-safe причины — даёт предупреждение.
     _validate_patient(ref, inp)
 
-    # 5. AKI (проверяем до тяжёлых расчётов — результат всё равно был бы заблокирован)
-    if AKI_ORDER[inp.aki_stage] > AKI_ORDER[ref.max_allowed_aki]:
+    # 5. AKI (проверяем до тяжёлых расчётов — результат всё равно был бы заблокирован).
+    # Блок нужен потому, что формулы по креатинину неверны при нестабильной функции почек. При ЗПТ
+    # креатинин не используется (брекет выбирается по режиму), поэтому ОПП там не блокирует расчёт:
+    # пациенты на ЗПТ с ОПП — как раз целевая группа таких правил.
+    if inp.rrt_mode == "none" and AKI_ORDER[inp.aki_stage] > AKI_ORDER[ref.max_allowed_aki]:
         raise FailSafe(
             "severe_aki_requires_consult",
             f"У пациента AKI {inp.aki_stage}, максимально допустимо для правила: "
             f"{ref.max_allowed_aki}. Дозирование требует индивидуального подхода.",
         )
 
-    formula = FORMULAS[ref.formula_code]
-    needs_weight = formula.requires_weight or any(r.dose_per_kg is not None for r in mode_rules)
+    # Формула правила задаёт единицы диапазонов; врач может выбрать другую формулу «на лету».
+    rule_formula = FORMULAS[ref.formula_code]
+    calc_code = inp.formula_code or ref.formula_code
+    if calc_code not in FORMULAS:
+        raise FailSafe("formula_not_supported", f"Неизвестная формула расчёта функции почек: {calc_code}.")
+    calc_formula = FORMULAS[calc_code]
+    rrt = inp.rrt_mode != "none"
+    # При RRT функция почек не считается, поэтому вес нужен только для доз в мг/кг.
+    needs_weight = (calc_formula.requires_weight and not rrt) or any(
+        r.dose_per_kg is not None for r in mode_rules
+    )
 
     # 3. Вес
     weight: WeightResult | None = None
@@ -96,26 +137,44 @@ def calculate(rules: list[RuleData], inp: CalcInput) -> Recommendation:
     # 4. Почечная метрика. При RRT не считается: брекет определяется режимом.
     renal_value: float | None = None
     bracket = ref
-    if inp.rrt_mode == "none":
+    converted = False
+    extra_warnings: list[str] = []
+    if not rrt:
         if inp.creatinine_umol_l is None:
             raise FailSafe("missing_creatinine", "Для расчёта функции почек необходим креатинин.")
         renal_value = compute_renal_function(
-            ref.formula_code,
+            calc_code,
             inp.age_years,
             weight.used_kg if weight else inp.weight_kg,
             inp.creatinine_umol_l,
             inp.sex_at_birth,
         )
+        if calc_formula.indexed != rule_formula.indexed:
+            renal_value, bsa = _rebase_renal_value(renal_value, calc_formula.indexed, inp)
+            converted = True
+            extra_warnings.append(
+                f"Формула {calc_formula.name}: диапазоны правила заданы в {rule_formula.output_unit}, "
+                f"значение пересчитано через площадь поверхности тела {bsa:.2f} м² (Mosteller)."
+            )
+        elif calc_code != ref.formula_code:
+            extra_warnings.append(
+                f"Функция почек рассчитана по формуле {calc_formula.name}; "
+                f"диапазоны правила составлены для {rule_formula.name}."
+            )
         # 6. Брекет
         bracket = find_bracket(mode_rules, renal_value)
         if bracket is None:
             raise FailSafe(
                 "no_matching_bracket",
-                f"Для значения {renal_value:.1f} {formula.output_unit} нет подходящего диапазона.",
+                f"Для значения {renal_value:.1f} {rule_formula.output_unit} нет подходящего диапазона.",
             )
 
     # 7. Доза
-    return _build_dose(bracket, weight, renal_value, inp)
+    rec = _build_dose(bracket, weight, renal_value, inp)
+    rec.calc_formula_code = calc_code
+    rec.basis_converted = converted
+    rec.warnings.extend(extra_warnings)
+    return rec
 
 
 def _build_dose(
@@ -153,6 +212,12 @@ def _build_dose(
         warnings.append("Пациент на ECMO: фармакокинетика может отличаться, оцените дозу клинически.")
     if inp.rrt_mode != "none":
         warnings.append(f"Доза подобрана для режима RRT: {inp.rrt_mode}.")
+    elif inp.aki_stage != "none":
+        # Не клиническое правило, а предупреждение: формулы по креатинину рассчитаны на стабильную функцию почек.
+        warnings.append(
+            f"ОПП ({inp.aki_stage}): креатинин нестабилен, расчётная функция почек может отличаться "
+            "от истинной. Оцените динамику и контролируйте концентрацию препарата."
+        )
     if rule.clinical_note:
         warnings.append(rule.clinical_note)
 

@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 Sex = Literal["male", "female"]
 AkiStage = Literal["none", "stage_1", "stage_2", "stage_3"]
 RrtMode = Literal["none", "hd", "pd", "cvvh", "cvvhd", "cvvhdf"]
+FormulaCode = Literal["cockcroft_gault", "ckd_epi_2021"]
 Role = Literal["super_admin", "org_admin", "pharmacist", "physician", "auditor"]
 
 
@@ -51,6 +52,12 @@ class CalculateRequest(BaseModel):
     rrt_mode: RrtMode = Field(description="Режим заместительной почечной терапии", examples=["none"])
     pregnancy: bool = Field(description="Беременность", examples=[False])
     ecmo: bool = Field(description="Пациент на ECMO", examples=[False])
+    formula_code: FormulaCode | None = Field(
+        default=None,
+        description="Формула расчёта функции почек. Не указана — берётся формула правила препарата. "
+                    "Если единицы формулы не совпадают с диапазонами правила (мл/мин и мл/мин/1.73 м²), "
+                    "значение пересчитывается через площадь поверхности тела (нужны рост и вес).",
+        examples=["ckd_epi_2021"])
     patient_ref: str = Field(min_length=1, max_length=100,
                              description="Псевдоним пациента из МИС. НЕ ФИО.", examples=["p_abc123"])
 
@@ -59,6 +66,7 @@ class FormulaRef(BaseModel):
     code: str = Field(examples=["cockcroft_gault"])
     name: str = Field(examples=["Cockcroft-Gault"])
     source: str = Field(examples=["IDSA 2020 Vancomycin Guidelines"])
+    source_url: str | None = Field(default=None, description="Ссылка на источник правила (например, карточка ГРЛС)")
 
 
 class WeightInfo(BaseModel):

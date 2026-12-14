@@ -43,6 +43,32 @@ def test_demo3_amikacin(client, org_a):
     assert d["dose"]["amount_mg"] == 1050 and d["dose"]["frequency_hours"] == 48
 
 
+def test_rrt_hd_vancomycin_returns_dose_with_grls_link_and_is_audited(client, org_a):
+    r = post(client, org_a, calc_body(rrt_mode="hd", aki_stage="stage_3", creatinine_umol_l=None))
+    d = r.json()
+    assert d["calculation_mode"] == "bracket_fallback", r.text
+    # 25 мг/кг * 90.3 кг (ABW при ИМТ 39: правило веса «auto» общее для версии) = 2257 -> шаг 50 -> 2250
+    assert d["dose"]["amount_mg"] == 2250 and d["dose"]["frequency_hours"] is None  # дальше — по уровню в крови
+    assert d["weight"]["type"] == "ABW"
+    assert d["formula"]["source_url"].startswith("https://grls.rosminzdrav.ru")
+    assert d["renal_function"] is None and d["tdm_required"] is True
+    assert client.get(f"/api/v1/audit/{d['audit_id']}", headers=org_a.headers("auditor")).status_code == 200
+
+
+def test_formula_can_be_chosen_per_request(client, org_a):
+    r = post(client, org_a, calc_body(formula_code="ckd_epi_2021"))
+    d = r.json()
+    assert r.status_code == 200 and d["formula"]["code"] == "ckd_epi_2021", r.text
+    assert d["renal_function"]["unit"] == "mL/min"  # пересчитано на ППТ в единицы диапазонов правила
+    assert post(client, org_a, calc_body(formula_code="magic")).status_code == 400  # не из списка
+
+
+def test_formula_choice_is_stored_in_audit_input(client, fresh_org):
+    aid = post(client, fresh_org, calc_body(formula_code="ckd_epi_2021")).json()["audit_id"]
+    e = client.get(f"/api/v1/audit/{aid}", headers=fresh_org.headers("auditor")).json()
+    assert e["input_data"]["formula_code"] == "ckd_epi_2021"
+
+
 def test_unknown_drug_404_problem_details(client, org_a):
     r = post(client, org_a, calc_body(drug_code="NOPE"))
     assert r.status_code == 404

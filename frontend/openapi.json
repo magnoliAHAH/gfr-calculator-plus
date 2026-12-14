@@ -370,6 +370,32 @@
             "title": "Rrt Mode",
             "type": "string"
           },
+          "source": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Источник этого диапазона",
+            "title": "Source"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ссылка на источник (например, карточка ГРЛС)",
+            "title": "Source Url"
+          },
           "tdm_required": {
             "default": false,
             "title": "Tdm Required",
@@ -437,6 +463,25 @@
             ],
             "title": "Ecmo",
             "type": "boolean"
+          },
+          "formula_code": {
+            "anyOf": [
+              {
+                "enum": [
+                  "cockcroft_gault",
+                  "ckd_epi_2021"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Формула расчёта функции почек. Не указана — берётся формула правила препарата. Если единицы формулы не совпадают с диапазонами правила (мл/мин и мл/мин/1.73 м²), значение пересчитывается через площадь поверхности тела (нужны рост и вес).",
+            "examples": [
+              "ckd_epi_2021"
+            ],
+            "title": "Formula Code"
           },
           "height_cm": {
             "anyOf": [
@@ -826,6 +871,21 @@
             "default": false,
             "title": "Ecmo",
             "type": "boolean"
+          },
+          "formula_code": {
+            "anyOf": [
+              {
+                "enum": [
+                  "cockcroft_gault",
+                  "ckd_epi_2021"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formula Code"
           },
           "height_cm": {
             "anyOf": [
@@ -1496,6 +1556,18 @@
             ],
             "title": "Source",
             "type": "string"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ссылка на источник правила (например, карточка ГРЛС)",
+            "title": "Source Url"
           }
         },
         "required": [
@@ -2360,6 +2432,17 @@
             "title": "Source",
             "type": "string"
           },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
           "tdm_required": {
             "title": "Tdm Required",
             "type": "boolean"
@@ -2396,6 +2479,7 @@
           "tdm_required",
           "clinical_note",
           "source",
+          "source_url",
           "effective_from",
           "retired_at",
           "created_at",

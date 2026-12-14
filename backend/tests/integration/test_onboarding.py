@@ -28,7 +28,7 @@ def test_one_request_gives_working_admin_and_formulary(client):
     r = client.post(f"{API}/admin/organizations", json=body, headers=sa)
     assert r.status_code == 201, r.text
     d = r.json()
-    assert d["temp_password"] and d["setup_url"] and d["seeded"] == {"drugs_added": 3, "rules_added": 13}
+    assert d["temp_password"] and d["setup_url"] and d["seeded"] == {"drugs_added": 3, "rules_added": 22}
     login = client.post(f"{API}/auth/login", json={"email": body["admin_email"], "password": d["temp_password"]})
     assert login.status_code == 200 and login.json()["user"]["role"] == "org_admin"
     h = {"Authorization": f"Bearer {login.json()['access_token']}"}

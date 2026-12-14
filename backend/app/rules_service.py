@@ -15,11 +15,12 @@ _INSERT = text(
     "INSERT INTO dosage_rules (organization_id, drug_id, version, indication, formula_code, "
     "weight_rule, rrt_mode, min_crcl, max_crcl, max_allowed_aki, min_age_years, max_age_years, "
     "pregnancy_contraindicated, dose_mg, dose_per_kg, loading_dose_per_kg, frequency_hours, "
-    "infusion_duration_min, max_daily_dose_mg, tdm_required, clinical_note, source, created_by) "
+    "infusion_duration_min, max_daily_dose_mg, tdm_required, clinical_note, source, source_url, "
+    "created_by) "
     "VALUES (:o, :d, :v, :indication, :formula_code, :weight_rule, :rrt_mode, :min_crcl, :max_crcl, "
     ":max_allowed_aki, :min_age_years, :max_age_years, :pregnancy_contraindicated, :dose_mg, "
     ":dose_per_kg, :loading_dose_per_kg, :frequency_hours, :infusion_duration_min, "
-    ":max_daily_dose_mg, :tdm_required, :clinical_note, :source, :cb)"
+    ":max_daily_dose_mg, :tdm_required, :clinical_note, :source, :source_url, :cb)"
 )
 
 
@@ -38,8 +39,10 @@ def create_rule_version(conn: Connection, org_id: int, drug_id: int, spec: RuleV
     version = current + 1
     head = spec.model_dump(exclude={"brackets"})
     for b in spec.brackets:
+        row = b.model_dump()
+        row["source"] = row["source"] or head["source"]  # свой источник диапазона важнее версии
         conn.execute(_INSERT, {"o": org_id, "d": drug_id, "v": version, "cb": created_by,
-                               **head, **b.model_dump()})
+                               **{**head, **row}})
     return {"indication": spec.indication, "version": version, "brackets": len(spec.brackets),
             "retired_rows": retired}
 

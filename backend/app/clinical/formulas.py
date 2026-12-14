@@ -18,6 +18,8 @@ class FormulaInfo:
     requires_weight: bool
     requires_height: bool
     output_unit: str
+    # True — результат нормирован на 1.73 м² поверхности тела (мл/мин/1.73 м²), а не абсолютный (мл/мин).
+    indexed: bool = False
 
 
 FORMULAS: dict[str, FormulaInfo] = {
@@ -36,8 +38,11 @@ FORMULAS: dict[str, FormulaInfo] = {
         requires_weight=False,
         requires_height=False,
         output_unit="mL/min/1.73m2",
+        indexed=True,
     ),
 }
+
+STANDARD_BSA_M2 = 1.73
 
 
 def creatinine_mg_dl(creatinine_umol_l: float) -> float:
@@ -78,6 +83,16 @@ def adjusted_body_weight(tbw_kg: float, ibw_kg: float) -> float:
 def body_mass_index(weight_kg: float, height_cm: float) -> float:
     height_m = height_cm / 100
     return weight_kg / (height_m ** 2)
+
+
+def bsa_mosteller(height_cm: float, weight_kg: float) -> float:
+    """Площадь поверхности тела по Mosteller, м²: sqrt(рост[см] * вес[кг] / 3600)."""
+    return (height_cm * weight_kg / 3600) ** 0.5
+
+
+def deindex_gfr(egfr: float, height_cm: float, weight_kg: float) -> float:
+    """eGFR мл/мин/1.73 м² -> абсолютная СКФ, мл/мин (для сопоставления с границами дозирования в мл/мин)."""
+    return egfr * bsa_mosteller(height_cm, weight_kg) / STANDARD_BSA_M2
 
 
 def compute_renal_function(

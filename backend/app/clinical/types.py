@@ -35,6 +35,7 @@ class RuleData:
     max_age_years: int = 120
     pregnancy_contraindicated: bool = False
     rounding_step_mg: float = 250.0
+    source_url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -48,6 +49,8 @@ class CalcInput:
     weight_kg: float | None = None
     height_cm: float | None = None
     creatinine_umol_l: float | None = None
+    # Формула расчёта функции почек, выбранная врачом. None — по умолчанию (см. engine.DEFAULT_FORMULA).
+    formula_code: str | None = None
 
 
 def _r(value: float | None, digits: int) -> float | None:
@@ -64,13 +67,21 @@ class Recommendation:
     loading_dose_mg: float | None
     capped: bool
     warnings: list[str] = field(default_factory=list)
+    # Формула, по которой реально посчитана функция почек (None — как в правиле).
+    calc_formula_code: str | None = None
+    # Значение пересчитано между мл/мин и мл/мин/1.73 м² через ППТ пациента, чтобы попасть в диапазоны правила.
+    basis_converted: bool = False
 
     def to_dict(self) -> dict:
         r = self.rule
-        formula = FORMULAS[r.formula_code]
+        formula = FORMULAS[self.calc_formula_code or r.formula_code]
+        # Значение всегда приведено к единицам правила, поэтому единица — из формулы правила.
+        unit = FORMULAS[r.formula_code].output_unit
+        name = f"{formula.name} (пересчёт на ППТ)" if self.basis_converted else formula.name
         w = self.weight
         return {
-            "formula": {"code": formula.code, "name": formula.name, "source": r.source},
+            "formula": {"code": formula.code, "name": name, "source": r.source,
+                        "source_url": r.source_url},
             "weight": None
             if w is None
             else {
@@ -84,7 +95,7 @@ class Recommendation:
             if self.renal_value is None
             else {
                 "value": round(self.renal_value, 1),
-                "unit": formula.output_unit,
+                "unit": unit,
                 "interpretation": interpret_renal_function(self.renal_value),
             },
             "dose": {

@@ -680,6 +680,16 @@ export interface components {
              */
             rrt_mode: string;
             /**
+             * Source
+             * @description Источник этого диапазона
+             */
+            source?: string | null;
+            /**
+             * Source Url
+             * @description Ссылка на источник (например, карточка ГРЛС)
+             */
+            source_url?: string | null;
+            /**
              * Tdm Required
              * @default false
              */
@@ -718,6 +728,12 @@ export interface components {
              * @example false
              */
             ecmo: boolean;
+            /**
+             * Formula Code
+             * @description Формула расчёта функции почек. Не указана — берётся формула правила препарата. Если единицы формулы не совпадают с диапазонами правила (мл/мин и мл/мин/1.73 м²), значение пересчитывается через площадь поверхности тела (нужны рост и вес).
+             * @example ckd_epi_2021
+             */
+            formula_code?: ("cockcroft_gault" | "ckd_epi_2021") | null;
             /**
              * Height Cm
              * @description Рост, см
@@ -883,6 +899,8 @@ export interface components {
              * @default false
              */
             ecmo: boolean;
+            /** Formula Code */
+            formula_code?: ("cockcroft_gault" | "ckd_epi_2021") | null;
             /** Height Cm */
             height_cm?: number | null;
             /**
@@ -1170,6 +1188,11 @@ export interface components {
              * @example IDSA 2020 Vancomycin Guidelines
              */
             source: string;
+            /**
+             * Source Url
+             * @description Ссылка на источник правила (например, карточка ГРЛС)
+             */
+            source_url?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1528,6 +1551,8 @@ export interface components {
             rrt_mode: string;
             /** Source */
             source: string;
+            /** Source Url */
+            source_url: string | null;
             /** Tdm Required */
             tdm_required: boolean;
             /** Version */

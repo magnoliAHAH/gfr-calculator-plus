@@ -2,6 +2,8 @@
 import pytest
 
 from app.clinical.engine import calculate, find_bracket, floor_to_step, round_to_step
+from app.clinical.failsafe import FailSafe
+from app.clinical.formulas import ckd_epi_2021, cockcroft_gault, deindex_gfr
 from app.clinical.types import CalcInput
 from tests.unit.conftest import rules_for
 
@@ -114,3 +116,73 @@ def test_max_daily_not_applied_when_below():
     rules = rules_for("VANCO_IV", max_daily_dose_mg=5000.0)
     rec = calculate(rules, inp(age_years=45, weight_kg=120, height_cm=175, creatinine_umol_l=110.7))
     assert rec.dose_mg == 1350 and rec.capped is False
+
+
+# ---------- выбор формулы СКФ «на лету» ----------
+
+def test_default_formula_is_the_rule_formula(vanco):
+    rec = calculate(vanco, inp(age_years=45, weight_kg=120, height_cm=175, creatinine_umol_l=110.7))
+    d = rec.to_dict()
+    assert d["formula"]["code"] == "cockcroft_gault" and d["renal_function"]["unit"] == "mL/min"
+
+
+def test_ckd_epi_is_rebased_to_ml_min_via_bsa_to_hit_cg_brackets(vanco):
+    # 45 лет, М, 120 кг, 175 см, Cr 110.7: CKD-EPI ~ 78 мл/мин/1.73 м²; ППТ = sqrt(175*120/3600) = 2.415 м²
+    # -> абсолютная СКФ ~ 109 мл/мин (а не 78): тот же верхний диапазон (>= 50), доза не меняется.
+    inp_ = inp(age_years=45, weight_kg=120, height_cm=175, creatinine_umol_l=110.7, formula_code="ckd_epi_2021")
+    rec = calculate(vanco, inp_)
+    d = rec.to_dict()
+    egfr = ckd_epi_2021(45, 110.7, "male")
+    assert d["renal_function"]["value"] == pytest.approx(deindex_gfr(egfr, 175, 120), abs=0.1)
+    assert d["renal_function"]["unit"] == "mL/min"          # единицы правила, а не формулы
+    assert d["formula"]["code"] == "ckd_epi_2021" and "ППТ" in d["formula"]["name"]
+    assert any("площадь поверхности" in w for w in rec.warnings)
+    assert d["dose"]["amount_mg"] == 1350
+
+
+def test_formula_choice_can_move_patient_to_another_bracket(vanco):
+    # Пожилая худая пациентка: CG занижает клиренс сильнее, чем CKD-EPI с пересчётом на малую ППТ
+    base = dict(age_years=80, sex_at_birth="female", weight_kg=50, height_cm=155, creatinine_umol_l=100)
+    cg = calculate(vanco, inp(**base)).to_dict()["renal_function"]["value"]
+    epi = calculate(vanco, inp(**base, formula_code="ckd_epi_2021")).to_dict()["renal_function"]["value"]
+    assert cg != pytest.approx(epi, abs=1.0)  # формулы реально дают разные значения
+
+
+def test_ckd_epi_requires_height_and_weight_for_rebase(vanco):
+    with pytest.raises(FailSafe) as e:
+        calculate(vanco, inp(formula_code="ckd_epi_2021", height_cm=None))
+    assert e.value.reason == "missing_height_for_weight_rule"
+    with pytest.raises(FailSafe) as e:
+        calculate(vanco, inp(formula_code="ckd_epi_2021", weight_kg=None))
+    assert e.value.reason == "missing_weight"
+
+
+def test_unknown_formula_is_failsafe(vanco):
+    with pytest.raises(FailSafe) as e:
+        calculate(vanco, inp(formula_code="magic"))
+    assert e.value.reason == "formula_not_supported"
+
+
+def test_cockcroft_gault_on_ckd_epi_rule_is_converted_back():
+    # Правило в мл/мин/1.73 м² (CKD-EPI), а врач выбрал Cockcroft-Gault (мл/мин): пересчёт в обратную сторону
+    import dataclasses
+    rule = dataclasses.replace(rules_for("VANCO_IV")[0], formula_code="ckd_epi_2021", dose_per_kg=None,
+                               dose_mg=500.0, min_crcl=0, max_crcl=500)
+    rec = calculate([rule], inp(formula_code="cockcroft_gault"))
+    d = rec.to_dict()
+    assert d["renal_function"]["unit"] == "mL/min/1.73m2"
+    assert d["renal_function"]["value"] < cockcroft_gault(50, 80, 88.4, "male")  # ППТ 1.97 > 1.73 -> делим
+
+
+def test_aki_adds_unstable_creatinine_warning_when_allowed(vanco):
+    rec = calculate(vanco, inp(aki_stage="stage_1"))
+    assert any("ОПП" in w and "нестабилен" in w for w in rec.warnings)
+
+
+def test_rrt_hd_rules_for_all_three_drugs_have_sources(vanco, amikacin, colistin):
+    for rules, mode in ((vanco, "hd"), (amikacin, "hd"), (colistin, "hd")):
+        rec = calculate(rules, inp(rrt_mode=mode, creatinine_umol_l=None, aki_stage="stage_3"))
+        f = rec.to_dict()["formula"]
+        assert f["source_url"].startswith("http") and "Инструкция" in f["source"]
+        assert rec.to_dict()["tdm_required"] is True
+

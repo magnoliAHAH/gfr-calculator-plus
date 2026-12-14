@@ -86,23 +86,27 @@ def test_no_matching_bracket_gap():
     assert reason(gap, i) == "no_matching_bracket"
 
 
-def test_rrt_not_supported(vanco):
-    assert reason(vanco, inp(rrt_mode="hd")) == "rrt_mode_not_supported"
+def test_rrt_not_supported(amikacin):
+    # У амикацина в инструкции есть только гемодиализ: для CVVH правила нет -> fail-safe
+    assert reason(amikacin, inp(rrt_mode="cvvh")) == "rrt_mode_not_supported"
 
 
 def test_unknown_rrt_mode(vanco):
     assert reason(vanco, inp(rrt_mode="weird")) == "rrt_mode_not_supported"
 
 
-def test_rrt_rule_used_without_creatinine():
-    rrt_rule = dataclasses.replace(
-        rules_for("VANCO_IV")[0], id=99, rrt_mode="hd", min_crcl=None, max_crcl=None,
-        dose_per_kg=None, dose_mg=750.0, frequency_hours=48,
-    )
-    rules = rules_for("VANCO_IV") + [rrt_rule]
-    rec = calculate(rules, inp(rrt_mode="hd", creatinine_umol_l=None))
-    assert rec.dose_mg == 750 and rec.frequency_hours == 48 and rec.renal_value is None
+def test_rrt_rule_used_without_creatinine(vanco):
+    # Seed-правило ванкомицина для гемодиализа: 25 мг/кг, без кратности (дальше — по уровню в крови)
+    rec = calculate(vanco, inp(rrt_mode="hd", creatinine_umol_l=None, height_cm=None, weight_kg=80))
+    assert rec.dose_mg == 2000 and rec.frequency_hours is None and rec.renal_value is None
     assert any("RRT" in w for w in rec.warnings)
+    assert rec.to_dict()["formula"]["source_url"].startswith("https://grls.rosminzdrav.ru")
+
+
+def test_aki_does_not_block_when_on_rrt(vanco):
+    # На ЗПТ креатинин не используется, поэтому тяжёлое ОПП не блокирует расчёт
+    rec = calculate(vanco, inp(rrt_mode="cvvhdf", aki_stage="stage_3", creatinine_umol_l=None))
+    assert rec.dose_mg > 0 and rec.renal_value is None
 
 
 def test_fixed_dose_rule_with_ckd_epi_needs_no_weight():

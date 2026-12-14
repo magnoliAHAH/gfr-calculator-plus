@@ -3,7 +3,8 @@
 Обязательные колонки по ТЗ: drug_code, indication, formula, weight_rule, min_crcl, max_crcl,
 dose_mg, frequency_hours, tdm, source. Дополнительные (необязательные, нужны для round-trip):
 dose_per_kg, loading_dose_per_kg, max_daily_dose_mg, rrt_mode, max_allowed_aki, clinical_note.
-Одна группа строк (drug_code, indication) = одна новая версия правил.
+Одна группа строк (drug_code, indication) = одна новая версия правил. Источник (source, source_url)
+задаётся для каждой строки отдельно: диапазоны одной версии могут быть из разных документов.
 """
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ from app.rules_specs import BracketSpec, RuleVersionSpec
 REQUIRED = ("drug_code", "indication", "formula", "weight_rule", "min_crcl", "max_crcl",
             "dose_mg", "frequency_hours", "tdm", "source")
 EXTRA = ("dose_per_kg", "loading_dose_per_kg", "max_daily_dose_mg", "rrt_mode", "max_allowed_aki",
-         "clinical_note")
+         "clinical_note", "source_url")
 EXPORT_COLUMNS = REQUIRED + EXTRA
 MAX_BYTES = 1_000_000
 MAX_ROWS = 2000
@@ -70,6 +71,8 @@ def parse_csv(raw: bytes) -> dict[tuple[str, str], RuleVersionSpec]:
                 max_daily_dose_mg=_num(row, "max_daily_dose_mg"),
                 tdm_required=_bool(row.get("tdm")),
                 clinical_note=(row.get("clinical_note") or "").strip() or None,
+                source=(row.get("source") or "").strip() or None,
+                source_url=(row.get("source_url") or "").strip() or None,
             )
             for req in ("drug_code", "indication", "formula", "weight_rule", "source"):
                 if not row[req].strip():
@@ -86,8 +89,9 @@ def parse_csv(raw: bytes) -> dict[tuple[str, str], RuleVersionSpec]:
     for key, items in groups.items():
         first = items[0][1]
         try:
-            for n, row, _ in items:  # параметры, общие для группы, должны совпадать
-                for col in ("formula", "weight_rule", "source"):
+            # Общие для группы параметры должны совпадать. Источник — нет: у каждого диапазона он свой.
+            for n, row, _ in items:
+                for col in ("formula", "weight_rule"):
                     if row[col].strip() != first[col].strip():
                         raise ValueError(f"row {n}: '{col}' differs within {key[0]}/{key[1]}")
             specs[key] = RuleVersionSpec(

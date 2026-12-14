@@ -22,9 +22,16 @@ class BracketSpec(BaseModel):
     max_daily_dose_mg: float | None = Field(default=None, gt=0)
     tdm_required: bool = False
     clinical_note: str | None = None
+    # Источник конкретного диапазона. Не задан — берётся источник версии (RuleVersionSpec.source).
+    # Нужен, когда диапазоны одной версии взяты из разных документов (например, IDSA и инструкция ГРЛС).
+    source: str | None = Field(default=None, min_length=1, description="Источник этого диапазона")
+    source_url: str | None = Field(default=None, max_length=500,
+                                   description="Ссылка на источник (например, карточка ГРЛС)")
 
     @model_validator(mode="after")
     def _check(self):
+        if self.source_url is not None and not self.source_url.startswith(("http://", "https://")):
+            raise ValueError("source_url must start with http:// or https://")
         if self.rrt_mode not in RRT:
             raise ValueError(f"rrt_mode must be one of {RRT}")
         if self.dose_mg is None and self.dose_per_kg is None:

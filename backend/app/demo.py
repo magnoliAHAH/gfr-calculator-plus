@@ -15,7 +15,7 @@ from app.clinical.engine import calculate
 from app.clinical.failsafe import FailSafe
 from app.clinical.types import CalcInput, RuleData
 from app.errors import ApiError
-from app.schemas import AkiStage, FailSafeResponse, Recommendation, RrtMode, Sex
+from app.schemas import AkiStage, FailSafeResponse, FormulaCode, Recommendation, RrtMode, Sex
 from app.seed_data import DRUGS, RULES
 
 router = APIRouter(prefix="/demo", tags=["demo"])
@@ -39,6 +39,7 @@ class DemoCalculateRequest(BaseModel):
     rrt_mode: RrtMode = "none"
     pregnancy: bool = False
     ecmo: bool = False
+    formula_code: FormulaCode | None = None
 
 
 class DemoScenario(BaseModel):
@@ -88,6 +89,7 @@ def seed_rules(drug_code: str, indication: str) -> list[RuleData]:
             loading_dose_per_kg=r.get("loading_dose_per_kg"), frequency_hours=r["frequency_hours"],
             max_daily_dose_mg=r.get("max_daily_dose_mg"), tdm_required=r["tdm_required"],
             clinical_note=r.get("clinical_note"), rounding_step_mg=_ROUNDING[drug_code],
+            max_allowed_aki=r.get("max_allowed_aki", "stage_1"), source_url=r.get("source_url"),
         )
         for i, r in enumerate(chosen, start=1)
     ]
@@ -128,7 +130,8 @@ def demo_calculate(body: DemoCalculateRequest):
     inp = CalcInput(
         age_years=body.age_years, sex_at_birth=body.sex_at_birth, aki_stage=body.aki_stage,
         rrt_mode=body.rrt_mode, pregnancy=body.pregnancy, ecmo=body.ecmo, weight_kg=body.weight_kg,
-        height_cm=body.height_cm, creatinine_umol_l=body.creatinine_umol_l)
+        height_cm=body.height_cm, creatinine_umol_l=body.creatinine_umol_l,
+        formula_code=body.formula_code)
     now = datetime.now(timezone.utc)
     try:
         rec = calculate(rules, inp)

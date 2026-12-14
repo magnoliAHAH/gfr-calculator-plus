@@ -26,6 +26,15 @@ export function ContextFields({ register }: { register: UseFormRegister<CalcForm
           )}
         </Field>
       </div>
+      <Field label={t('calc.formula')} hint={t('calc.formula.hint')}>
+        {(f) => (
+          <Select id={f.id} aria-describedby={f.describedBy} {...register('formula_code')}>
+            <option value="">{t('calc.formula.default')}</option>
+            <option value="cockcroft_gault">{t('formula.cockcroft_gault')}</option>
+            <option value="ckd_epi_2021">{t('formula.ckd_epi_2021')}</option>
+          </Select>
+        )}
+      </Field>
       <div className="flex flex-wrap gap-6">
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" {...register('pregnancy')} /> {t('calc.pregnancy')}

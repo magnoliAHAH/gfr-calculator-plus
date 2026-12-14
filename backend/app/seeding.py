@@ -68,13 +68,14 @@ def seed_org_formulary(conn: Connection, org_id: int, created_by: int | None = N
             text(
                 "INSERT INTO dosage_rules (organization_id, drug_id, version, indication, formula_code, "
                 "weight_rule, rrt_mode, min_crcl, max_crcl, dose_mg, dose_per_kg, loading_dose_per_kg, "
-                "frequency_hours, max_daily_dose_mg, tdm_required, clinical_note, source, created_by) "
+                "frequency_hours, max_daily_dose_mg, tdm_required, clinical_note, source, source_url, "
+                "created_by) "
                 "VALUES (:o, :d, 1, :indication, :formula_code, :weight_rule, :rrt_mode, :min_crcl, "
                 ":max_crcl, :dose_mg, :dose_per_kg, :loading_dose_per_kg, :frequency_hours, "
-                ":max_daily_dose_mg, :tdm_required, :clinical_note, :source, :cb)"
+                ":max_daily_dose_mg, :tdm_required, :clinical_note, :source, :source_url, :cb)"
             ),
             {"o": org_id, "d": drug_id, "cb": created_by, "dose_mg": None, "loading_dose_per_kg": None,
-             "max_daily_dose_mg": None, "clinical_note": None,
+             "max_daily_dose_mg": None, "clinical_note": None, "source_url": None,
              **{k: v for k, v in r.items() if k != "drug_code"}},
         )
         rules_added += 1

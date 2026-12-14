@@ -35,7 +35,8 @@ def test_export_contains_active_rules_and_round_trips(client, fresh_org):
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
     lines = r.text.strip().split("\n")
     assert lines[0].startswith("drug_code,indication,formula,weight_rule,min_crcl,max_crcl,dose_mg")
-    assert len(lines) == 1 + 4 and all(line.startswith("VANCO_IV") for line in lines[1:])
+    assert len(lines) == 1 + 9 and all(line.startswith("VANCO_IV") for line in lines[1:])  # 4 диапазона + 5 ЗПТ
+    assert "source_url" in lines[0] and "grls.rosminzdrav.ru" in r.text
     again = upload(client, fresh_org, r.text)  # экспорт можно импортировать обратно
     assert again.status_code == 201, again.text
     d = physician_calc(client, fresh_org)

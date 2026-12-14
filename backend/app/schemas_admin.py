@@ -64,6 +64,7 @@ class RuleOut(BaseModel):
     tdm_required: bool
     clinical_note: str | None
     source: str
+    source_url: str | None
     effective_from: datetime
     retired_at: datetime | None
     created_at: datetime

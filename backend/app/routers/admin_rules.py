@@ -19,7 +19,8 @@ _RULE_COLS = ("id, drug_id, version, indication, formula_code, weight_rule, rrt_
               "min_age_years, max_age_years, pregnancy_contraindicated, dose_mg::float AS dose_mg, "
               "dose_per_kg::float AS dose_per_kg, loading_dose_per_kg::float AS loading_dose_per_kg, "
               "frequency_hours, infusion_duration_min, max_daily_dose_mg::float AS max_daily_dose_mg, "
-              "tdm_required, clinical_note, source, effective_from, retired_at, created_at, created_by")
+              "tdm_required, clinical_note, source, source_url, effective_from, retired_at, created_at, "
+              "created_by")
 
 
 @router.get("/admin/drugs/{drug_id}/rules", response_model=RuleListOut,

@@ -28,6 +28,7 @@ def rules_for(drug_code: str, **overrides) -> list[RuleData]:
             tdm_required=r["tdm_required"],
             clinical_note=r.get("clinical_note"),
             rounding_step_mg=float(_DRUG_BY_CODE[drug_code]["rounding_step_mg"]),
+            source_url=r.get("source_url"),
         )
         data.update(overrides)
         out.append(RuleData(**data))

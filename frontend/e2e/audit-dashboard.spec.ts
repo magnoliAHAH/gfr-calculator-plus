@@ -6,8 +6,7 @@ async function seedAudit(page: import('@playwright/test').Page, email: string): 
   await uiLogin(page, email);
   await fillCalcForm(page, { ...OBESITY, patientRef: 'p_dash_1' });
   await calculate(page);
-  await page.getByRole('button', { name: /Принять \/ переопределить/ }).click();
-  await page.getByRole('radio', { name: 'Принять рекомендацию' }).check();
+  await page.getByRole('button', { name: 'Принять', exact: true }).click();
   await page.getByRole('button', { name: 'Сохранить в аудит' }).click();
   await expect(page.getByText('Решение сохранено').first()).toBeVisible();
 

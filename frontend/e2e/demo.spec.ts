@@ -12,7 +12,9 @@ test.describe('demo mode (без входа)', () => {
     await expect(page.getByTestId('result-recommendation')).toContainText('ABW');
     await expect(page.getByTestId('demo-message')).toContainText('защищая от передозировки');
     // В demo нет аудита: ни кнопок решений, ни audit-ID
-    await expect(page.getByRole('button', { name: /Принять \/ переопределить/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Принять', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Переопределить' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Отклонить' })).toHaveCount(0);
     await expect(page.getByTestId('audit-id')).toHaveCount(0);
   });
 
@@ -23,7 +25,8 @@ test.describe('demo mode (без входа)', () => {
     const block = page.getByTestId('result-failsafe');
     await expect(block).toContainText('Рекомендация не выдана');
     await expect(page.getByTestId('demo-message')).toContainText('нужен фармаколог');
-    await expect(block.getByRole('button', { name: /Зафиксировать отказ/ })).toHaveCount(0);
+    await expect(block.getByRole('button', { name: 'Переопределить' })).toHaveCount(0);
+    await expect(block.getByRole('button', { name: 'Отклонить' })).toHaveCount(0);
   });
 
   test('сценарий 3: амикацин → 1050 мг q48h', async ({ page }) => {

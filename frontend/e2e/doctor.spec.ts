@@ -16,8 +16,9 @@ test.describe('врач: расчёт и решение', () => {
     await expect(page.getByTestId('audit-id')).toBeVisible();
     await expectAccessible(page);
 
-    await page.getByRole('button', { name: /Принять \/ переопределить/ }).click();
-    await page.getByRole('radio', { name: 'Принять рекомендацию' }).check();
+    await expect(card.getByRole('button', { name: 'Переопределить' })).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Отклонить' })).toBeVisible();
+    await card.getByRole('button', { name: 'Принять', exact: true }).click();
     await page.getByRole('button', { name: 'Сохранить в аудит' }).click();
     await expect(card.getByText('Решение сохранено')).toBeVisible();
   });
@@ -26,9 +27,8 @@ test.describe('врач: расчёт и решение', () => {
     await uiLogin(page, org.emails.physician);
     await fillCalcForm(page, OBESITY);
     await calculate(page);
-    await page.getByRole('button', { name: /Принять \/ переопределить/ }).click();
+    await page.getByRole('button', { name: 'Переопределить' }).click();
 
-    await page.getByRole('radio', { name: 'Переопределить' }).check();
     await page.getByLabel('Категория причины').selectOption({ label: 'Клиническое суждение' });
     await page.getByLabel('Причина', { exact: true }).fill('abc');
     await page.getByRole('button', { name: 'Сохранить в аудит' }).click();
@@ -62,7 +62,9 @@ test.describe('врач: расчёт и решение', () => {
     await expect(block).toContainText('Требуется консультация клинического фармаколога');
     await expect(page.locator('[data-sonner-toast][data-type="error"]')).toHaveCount(0);
     await expect(block.getByRole('button', { name: 'Позвать фармаколога' })).toBeVisible();
-    await expect(block.getByRole('button', { name: /Зафиксировать отказ/ })).toBeVisible();
+    await expect(block.getByRole('button', { name: 'Переопределить' })).toBeVisible();
+    await expect(block.getByRole('button', { name: 'Отклонить' })).toBeVisible();
+    await expect(block.getByRole('button', { name: 'Принять', exact: true })).toHaveCount(0);
     await expectAccessible(page);
 
     await block.getByRole('button', { name: 'Позвать фармаколога' }).click();

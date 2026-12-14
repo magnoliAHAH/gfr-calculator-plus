@@ -2,12 +2,14 @@ import { toast } from 'sonner';
 import type { Schemas } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { t, tDynamic } from '@/i18n';
+import type { DecisionKind } from './OverrideFields';
 
 interface Props {
   result: Schemas['FailSafeResponse'];
   demo: boolean;
   decided: boolean;
-  onDecide: () => void;
+  /** У fail-safe нечего «принимать»: доступны только «переопределить» и «отклонить». */
+  onDecide: (decision: DecisionKind) => void;
 }
 
 /**
@@ -37,7 +39,12 @@ export function FailSafeBlock({ result, demo, decided, onDecide }: Props) {
       <div className="flex flex-wrap gap-2 pt-2">
         <Button variant="destructive" onClick={callPharmacist}>{t('failsafe.call')}</Button>
         {!demo && !decided && (
-          <Button variant="outline" onClick={onDecide}>{t('failsafe.record')}</Button>
+          <>
+            <Button variant="outline" onClick={() => onDecide('overridden')}>{t('decision.btn.overridden')}</Button>
+            <Button variant="outline" onClick={() => onDecide('contraindication_acknowledged')}>
+              {t('decision.btn.contra')}
+            </Button>
+          </>
         )}
         {!demo && decided && <span className="self-center text-sm font-medium">{t('decision.saved')}</span>}
       </div>

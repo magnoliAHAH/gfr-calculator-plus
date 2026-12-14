@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Badge, Card } from '@/components/ui/primitives';
 import { t } from '@/i18n';
 import { formatNumber } from '@/lib/utils';
+import type { DecisionKind } from './OverrideFields';
 
 type Rec = Schemas['Recommendation'];
 
@@ -11,7 +12,7 @@ interface Props {
   /** В demo нет аудита: кнопки решений и audit-ID скрываются. */
   demo: boolean;
   decided: boolean;
-  onDecide: () => void;
+  onDecide: (decision: DecisionKind) => void;
 }
 
 function dosePhrase(d: Rec['dose']): string {
@@ -88,7 +89,13 @@ export function ResultCard({ rec, demo, decided, onDecide }: Props) {
           {decided ? (
             <Badge tone="success">{t('decision.saved')}</Badge>
           ) : (
-            <Button onClick={onDecide}>{t('decision.open')}</Button>
+            <>
+              <Button onClick={() => onDecide('accepted')}>{t('decision.btn.accepted')}</Button>
+              <Button variant="outline" onClick={() => onDecide('overridden')}>{t('decision.btn.overridden')}</Button>
+              <Button variant="destructive" onClick={() => onDecide('contraindication_acknowledged')}>
+                {t('decision.btn.contra')}
+              </Button>
+            </>
           )}
         </div>
       )}

@@ -4,6 +4,7 @@ import { Skeleton } from '@/components/ui/primitives';
 import { t } from '@/i18n';
 import { DecisionDialog } from './DecisionDialog';
 import { FailSafeBlock } from './FailSafeBlock';
+import type { DecisionKind } from './OverrideFields';
 import { ResultCard } from './ResultCard';
 
 export type CalcResult = Schemas['Recommendation'] | Schemas['FailSafeResponse'];
@@ -19,7 +20,7 @@ interface Props {
 
 /** Правая колонка /calculate и /demo: скелетон -> рекомендация | fail-safe | пустое состояние. */
 export function ResultPanel({ result, loading, demo, decided, onDecided }: Props) {
-  const [open, setOpen] = useState(false);
+  const [decision, setDecision] = useState<DecisionKind | null>(null);
 
   if (loading) {
     return (
@@ -39,17 +40,16 @@ export function ResultPanel({ result, loading, demo, decided, onDecided }: Props
     );
   }
 
-  const failSafe = result.calculation_mode === 'blocked_fail_safe';
   return (
     <>
       {result.calculation_mode === 'blocked_fail_safe' ? (
-        <FailSafeBlock result={result} demo={demo} decided={decided} onDecide={() => setOpen(true)} />
+        <FailSafeBlock result={result} demo={demo} decided={decided} onDecide={setDecision} />
       ) : (
-        <ResultCard rec={result} demo={demo} decided={decided} onDecide={() => setOpen(true)} />
+        <ResultCard rec={result} demo={demo} decided={decided} onDecide={setDecision} />
       )}
-      {!demo && (
-        <DecisionDialog open={open} onOpenChange={setOpen} auditId={result.audit_id}
-          allowAccept={!failSafe} onSaved={onDecided} />
+      {!demo && decision && (
+        <DecisionDialog decision={decision} onClose={() => setDecision(null)} auditId={result.audit_id}
+          onSaved={onDecided} />
       )}
     </>
   );
